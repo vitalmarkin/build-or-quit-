@@ -1,12 +1,17 @@
-import { kv } from "@vercel/kv";
+import { Redis } from "@upstash/redis";
 import { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
+const redis = new Redis({
+  url: process.env.UPSTASH_REDIS_REST_URL!,
+  token: process.env.UPSTASH_REDIS_REST_TOKEN!,
+});
+
 export async function GET() {
   const [builds, quits] = await Promise.all([
-    kv.get<number>("builds"),
-    kv.get<number>("quits"),
+    redis.get<number>("builds"),
+    redis.get<number>("quits"),
   ]);
   return Response.json({ builds: builds ?? 0, quits: quits ?? 0 });
 }
@@ -20,15 +25,15 @@ export async function POST(request: NextRequest) {
   }
 
   if (prev && prev !== vote) {
-    await kv.incr(prev === "BUILD" ? "quits" : "builds");
-    await kv.decr(prev === "BUILD" ? "builds" : "quits");
+    await redis.incr(prev === "BUILD" ? "quits" : "builds");
+    await redis.decr(prev === "BUILD" ? "builds" : "quits");
   } else if (!prev) {
-    await kv.incr(vote === "BUILD" ? "builds" : "quits");
+    await redis.incr(vote === "BUILD" ? "builds" : "quits");
   }
 
   const [builds, quits] = await Promise.all([
-    kv.get<number>("builds"),
-    kv.get<number>("quits"),
+    redis.get<number>("builds"),
+    redis.get<number>("quits"),
   ]);
 
   return Response.json({ builds: builds ?? 0, quits: quits ?? 0 });
